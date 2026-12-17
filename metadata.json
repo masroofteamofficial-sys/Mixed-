@@ -1,0 +1,6 @@
+{
+  "name": "Mix Masti",
+  "description": "Multi-user AI cryptocurrency trading terminal with isolated per-user Google sign-in & API vaults, multi-exchange market intelligence, technical analysis, risk & fee engines, paper trading, and Binance Spot & USD-M Futures execution.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,271 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Deny all unmatched reads and writes
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Hardened Global Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- Validation Helpers ---
+
+    function isValidTradeRecord(data, userId) {
+      return data.userId == userId &&
+        data.ledgerMode in ['BACKTEST', 'PAPER', 'SPOT_DEMO', 'FUTURES_DEMO', 'SPOT_LIVE', 'FUTURES_LIVE'] &&
+        data.symbol is string && data.symbol.size() >= 4 && data.symbol.size() <= 24 &&
+        data.side in ['LONG', 'SHORT', 'BUY', 'SELL'] &&
+        data.orderType in ['LIMIT', 'MARKET'] &&
+        data.status in ['OPEN', 'CLOSED', 'CANCELLED', 'REJECTED'] &&
+        data.quantity is number && data.quantity > 0 &&
+        data.entryPrice is number && data.entryPrice > 0 &&
+        (!('exitPrice' in data) || (data.exitPrice is number && data.exitPrice >= 0)) &&
+        data.stopLoss is number && data.stopLoss >= 0 &&
+        data.takeProfit is number && data.takeProfit >= 0 &&
+        data.leverage is int && data.leverage >= 1 && data.leverage <= 20 &&
+        data.grossPnl is number &&
+        data.entryFee is number && data.entryFee >= 0 &&
+        data.exitFee is number && data.exitFee >= 0 &&
+        data.fundingFee is number &&
+        data.slippageCost is number && data.slippageCost >= 0 &&
+        data.netPnl is number &&
+        data.feeSource in ['EXCHANGE_ACCOUNT', 'ESTIMATED'] &&
+        data.holdingMinutes is int && data.holdingMinutes >= 0 &&
+        data.reason is string && data.reason.size() <= 600 &&
+        data.clientOrderId is string && data.clientOrderId.size() >= 3 && data.clientOrderId.size() <= 80 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt) &&
+        (!('closedAt' in data) || isValidTimestamp(data.closedAt));
+    }
+
+    function isValidRiskProfile(data, userId) {
+      return data.userId == userId &&
+        data.futuresLeverage is int && data.futuresLeverage >= 1 && data.futuresLeverage <= 5 &&
+        data.riskPerTradePct is number && data.riskPerTradePct >= 0.05 && data.riskPerTradePct <= 5.0 &&
+        data.maxSimultaneousPositions is int && data.maxSimultaneousPositions >= 1 && data.maxSimultaneousPositions <= 10 &&
+        data.maxDailyLossPct is number && data.maxDailyLossPct >= 0.5 && data.maxDailyLossPct <= 10.0 &&
+        data.maxConsecutiveLosses is int && data.maxConsecutiveLosses >= 1 && data.maxConsecutiveLosses <= 10 &&
+        data.maxSpreadBps is number && data.maxSpreadBps >= 1.0 && data.maxSpreadBps <= 100.0 &&
+        data.minLiquidityUsdt is number && data.minLiquidityUsdt >= 100000.0 &&
+        data.mandatoryStopLoss is bool &&
+        data.emergencyStopActive is bool &&
+        data.liveTradingEnabled is bool &&
+        data.estimatedMakerFeeBps is number && data.estimatedMakerFeeBps >= 0.0 && data.estimatedMakerFeeBps <= 50.0 &&
+        data.estimatedTakerFeeBps is number && data.estimatedTakerFeeBps >= 0.0 && data.estimatedTakerFeeBps <= 50.0 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBotConfig(data, userId) {
+      return data.userId == userId &&
+        data.operatingMode in ['PAPER', 'SPOT_DEMO', 'FUTURES_DEMO', 'SPOT_LIVE', 'FUTURES_LIVE'] &&
+        data.botRunning is bool &&
+        data.autoScalpingEnabled is bool &&
+        data.allowMarketOrders is bool &&
+        data.maxSlippageBps is number && data.maxSlippageBps >= 0.5 && data.maxSlippageBps <= 100.0 &&
+        data.scanIntervalSeconds is int && data.scanIntervalSeconds >= 5 && data.scanIntervalSeconds <= 300 &&
+        data.minConfidenceScore is number && data.minConfidenceScore >= 0.3 && data.minConfidenceScore <= 0.99 &&
+        data.minRiskReward is number && data.minRiskReward >= 1.0 && data.minRiskReward <= 10.0 &&
+        data.notifyHighConfidence is bool &&
+        data.notifyExecutions is bool &&
+        data.notifyRiskEvents is bool &&
+        data.notifyNews is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAuditLogEntry(data, userId) {
+      return data.userId == userId &&
+        data.category in ['EXECUTION', 'RISK', 'EMERGENCY_STOP', 'API', 'AI', 'AUTH'] &&
+        data.severity in ['INFO', 'WARN', 'CRITICAL'] &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 500 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidAiDecisionSnapshot(data, userId) {
+      return data.userId == userId &&
+        data.symbol is string && data.symbol.size() >= 4 && data.symbol.size() <= 24 &&
+        data.direction in ['LONG', 'SHORT', 'NO_TRADE'] &&
+        data.currentPrice is number && data.currentPrice > 0 &&
+        data.entryPrice is number && data.entryPrice >= 0 &&
+        data.stopLoss is number && data.stopLoss >= 0 &&
+        data.takeProfit is number && data.takeProfit >= 0 &&
+        data.riskReward is number && data.riskReward >= 0 &&
+        data.estimatedNetProfitPct is number &&
+        data.confidenceScore is number && data.confidenceScore >= 0.0 && data.confidenceScore <= 1.0 &&
+        data.providerUsed in ['GEMINI_AI_LOGIC', 'QUANT_DETERMINISTIC'] &&
+        data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 1200 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    // --- User Subcollections ---
+
+    match /users/{userId}/trades/{tradeId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(tradeId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(tradeId) &&
+        incoming().keys().hasAll([
+          'userId', 'ledgerMode', 'symbol', 'side', 'orderType', 'status',
+          'quantity', 'entryPrice', 'stopLoss', 'takeProfit', 'leverage',
+          'grossPnl', 'entryFee', 'exitFee', 'fundingFee', 'slippageCost',
+          'netPnl', 'feeSource', 'holdingMinutes', 'reason', 'clientOrderId',
+          'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'ledgerMode', 'symbol', 'side', 'orderType', 'status',
+          'quantity', 'entryPrice', 'exitPrice', 'stopLoss', 'takeProfit', 'leverage',
+          'grossPnl', 'entryFee', 'exitFee', 'fundingFee', 'slippageCost',
+          'netPnl', 'feeSource', 'holdingMinutes', 'reason', 'clientOrderId',
+          'createdAt', 'updatedAt', 'closedAt'
+        ]) &&
+        isValidTradeRecord(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(tradeId) &&
+        isValidTradeRecord(incoming(), userId) &&
+        existing().status == 'OPEN' &&
+        incoming().userId == existing().userId &&
+        incoming().ledgerMode == existing().ledgerMode &&
+        incoming().clientOrderId == existing().clientOrderId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'exitPrice', 'grossPnl', 'exitFee', 'fundingFee',
+          'slippageCost', 'netPnl', 'holdingMinutes', 'reason', 'updatedAt', 'closedAt'
+        ]);
+
+      allow delete: if false;
+    }
+
+    match /users/{userId}/risk_profiles/{profileId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(profileId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(profileId) &&
+        incoming().keys().hasAll([
+          'userId', 'futuresLeverage', 'riskPerTradePct', 'maxSimultaneousPositions',
+          'maxDailyLossPct', 'maxConsecutiveLosses', 'maxSpreadBps', 'minLiquidityUsdt',
+          'mandatoryStopLoss', 'emergencyStopActive', 'liveTradingEnabled',
+          'estimatedMakerFeeBps', 'estimatedTakerFeeBps', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'futuresLeverage', 'riskPerTradePct', 'maxSimultaneousPositions',
+          'maxDailyLossPct', 'maxConsecutiveLosses', 'maxSpreadBps', 'minLiquidityUsdt',
+          'mandatoryStopLoss', 'emergencyStopActive', 'liveTradingEnabled',
+          'estimatedMakerFeeBps', 'estimatedTakerFeeBps', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidRiskProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(profileId) &&
+        isValidRiskProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'futuresLeverage', 'riskPerTradePct', 'maxSimultaneousPositions',
+          'maxDailyLossPct', 'maxConsecutiveLosses', 'maxSpreadBps', 'minLiquidityUsdt',
+          'mandatoryStopLoss', 'emergencyStopActive', 'liveTradingEnabled',
+          'estimatedMakerFeeBps', 'estimatedTakerFeeBps', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+
+    match /users/{userId}/bot_configs/{configId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(configId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(configId) &&
+        incoming().keys().hasAll([
+          'userId', 'operatingMode', 'botRunning', 'autoScalpingEnabled',
+          'allowMarketOrders', 'maxSlippageBps', 'scanIntervalSeconds',
+          'minConfidenceScore', 'minRiskReward', 'notifyHighConfidence',
+          'notifyExecutions', 'notifyRiskEvents', 'notifyNews',
+          'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'operatingMode', 'botRunning', 'autoScalpingEnabled',
+          'allowMarketOrders', 'maxSlippageBps', 'scanIntervalSeconds',
+          'minConfidenceScore', 'minRiskReward', 'notifyHighConfidence',
+          'notifyExecutions', 'notifyRiskEvents', 'notifyNews',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidBotConfig(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(configId) &&
+        isValidBotConfig(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'operatingMode', 'botRunning', 'autoScalpingEnabled',
+          'allowMarketOrders', 'maxSlippageBps', 'scanIntervalSeconds',
+          'minConfidenceScore', 'minRiskReward', 'notifyHighConfidence',
+          'notifyExecutions', 'notifyRiskEvents', 'notifyNews', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+
+    match /users/{userId}/audit_logs/{logId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(logId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(logId) &&
+        incoming().keys().hasAll(['userId', 'category', 'severity', 'message', 'createdAt']) &&
+        incoming().keys().hasOnly(['userId', 'category', 'severity', 'message', 'createdAt']) &&
+        isValidAuditLogEntry(incoming(), userId);
+
+      allow update, delete: if false;
+    }
+
+    match /users/{userId}/ai_reports/{reportId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(reportId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(reportId) &&
+        incoming().keys().hasAll([
+          'userId', 'symbol', 'direction', 'currentPrice', 'entryPrice',
+          'stopLoss', 'takeProfit', 'riskReward', 'estimatedNetProfitPct',
+          'confidenceScore', 'providerUsed', 'summary', 'createdAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'symbol', 'direction', 'currentPrice', 'entryPrice',
+          'stopLoss', 'takeProfit', 'riskReward', 'estimatedNetProfitPct',
+          'confidenceScore', 'providerUsed', 'summary', 'createdAt'
+        ]) &&
+        isValidAiDecisionSnapshot(incoming(), userId);
+
+      allow update, delete: if false;
+    }
+  }
+}

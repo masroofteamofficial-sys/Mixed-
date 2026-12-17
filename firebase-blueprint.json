@@ -1,0 +1,164 @@
+{
+  "entities": {
+    "TradeRecord": {
+      "title": "TradeRecord",
+      "description": "Isolated execution record strictly tagged by ledgerMode (BACKTEST, PAPER, SPOT_DEMO, FUTURES_DEMO).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "ledgerMode": {
+          "type": "string",
+          "enum": ["BACKTEST", "PAPER", "SPOT_DEMO", "FUTURES_DEMO", "SPOT_LIVE", "FUTURES_LIVE"],
+          "description": "Strict ledger separation mode"
+        },
+        "symbol": { "type": "string", "description": "Normalized USDT pair symbol e.g. BTCUSDT" },
+        "side": { "type": "string", "enum": ["LONG", "SHORT", "BUY", "SELL"] },
+        "orderType": { "type": "string", "enum": ["LIMIT", "MARKET"] },
+        "status": { "type": "string", "enum": ["OPEN", "CLOSED", "CANCELLED", "REJECTED"] },
+        "quantity": { "type": "number" },
+        "entryPrice": { "type": "number" },
+        "exitPrice": { "type": "number" },
+        "stopLoss": { "type": "number" },
+        "takeProfit": { "type": "number" },
+        "leverage": { "type": "integer" },
+        "grossPnl": { "type": "number" },
+        "entryFee": { "type": "number" },
+        "exitFee": { "type": "number" },
+        "fundingFee": { "type": "number" },
+        "slippageCost": { "type": "number" },
+        "netPnl": { "type": "number" },
+        "feeSource": { "type": "string", "enum": ["EXCHANGE_ACCOUNT", "ESTIMATED"] },
+        "holdingMinutes": { "type": "integer" },
+        "reason": { "type": "string" },
+        "clientOrderId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "closedAt": { "type": "string", "format": "date-time", "description": "Optional close timestamp" }
+      },
+      "required": [
+        "userId", "ledgerMode", "symbol", "side", "orderType", "status",
+        "quantity", "entryPrice", "stopLoss", "takeProfit", "leverage",
+        "grossPnl", "entryFee", "exitFee", "fundingFee", "slippageCost",
+        "netPnl", "feeSource", "holdingMinutes", "reason", "clientOrderId",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "RiskProfile": {
+      "title": "RiskProfile",
+      "description": "Independent Risk Engine parameters and safety circuit breakers.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "futuresLeverage": { "type": "integer" },
+        "riskPerTradePct": { "type": "number" },
+        "maxSimultaneousPositions": { "type": "integer" },
+        "maxDailyLossPct": { "type": "number" },
+        "maxConsecutiveLosses": { "type": "integer" },
+        "maxSpreadBps": { "type": "number" },
+        "minLiquidityUsdt": { "type": "number" },
+        "mandatoryStopLoss": { "type": "boolean" },
+        "emergencyStopActive": { "type": "boolean" },
+        "liveTradingEnabled": { "type": "boolean" },
+        "estimatedMakerFeeBps": { "type": "number" },
+        "estimatedTakerFeeBps": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "futuresLeverage", "riskPerTradePct", "maxSimultaneousPositions",
+        "maxDailyLossPct", "maxConsecutiveLosses", "maxSpreadBps", "minLiquidityUsdt",
+        "mandatoryStopLoss", "emergencyStopActive", "liveTradingEnabled",
+        "estimatedMakerFeeBps", "estimatedTakerFeeBps", "createdAt", "updatedAt"
+      ]
+    },
+    "BotConfig": {
+      "title": "BotConfig",
+      "description": "Scalping engine, execution mode, and notification preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "operatingMode": { "type": "string", "enum": ["PAPER", "SPOT_DEMO", "FUTURES_DEMO", "SPOT_LIVE", "FUTURES_LIVE"] },
+        "botRunning": { "type": "boolean" },
+        "autoScalpingEnabled": { "type": "boolean" },
+        "allowMarketOrders": { "type": "boolean" },
+        "maxSlippageBps": { "type": "number" },
+        "scanIntervalSeconds": { "type": "integer" },
+        "minConfidenceScore": { "type": "number" },
+        "minRiskReward": { "type": "number" },
+        "notifyHighConfidence": { "type": "boolean" },
+        "notifyExecutions": { "type": "boolean" },
+        "notifyRiskEvents": { "type": "boolean" },
+        "notifyNews": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "operatingMode", "botRunning", "autoScalpingEnabled",
+        "allowMarketOrders", "maxSlippageBps", "scanIntervalSeconds",
+        "minConfidenceScore", "minRiskReward", "notifyHighConfidence",
+        "notifyExecutions", "notifyRiskEvents", "notifyNews",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "AuditLogEntry": {
+      "title": "AuditLogEntry",
+      "description": "Immutable security, risk, and execution audit trail entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "category": { "type": "string", "enum": ["EXECUTION", "RISK", "EMERGENCY_STOP", "API", "AI", "AUTH"] },
+        "severity": { "type": "string", "enum": ["INFO", "WARN", "CRITICAL"] },
+        "message": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "category", "severity", "message", "createdAt"]
+    },
+    "AiDecisionSnapshot": {
+      "title": "AiDecisionSnapshot",
+      "description": "Structured AI analysis report produced by Gemini or quantitative fallback.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "symbol": { "type": "string" },
+        "direction": { "type": "string", "enum": ["LONG", "SHORT", "NO_TRADE"] },
+        "currentPrice": { "type": "number" },
+        "entryPrice": { "type": "number" },
+        "stopLoss": { "type": "number" },
+        "takeProfit": { "type": "number" },
+        "riskReward": { "type": "number" },
+        "estimatedNetProfitPct": { "type": "number" },
+        "confidenceScore": { "type": "number" },
+        "providerUsed": { "type": "string", "enum": ["GEMINI_AI_LOGIC", "QUANT_DETERMINISTIC"] },
+        "summary": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "symbol", "direction", "currentPrice", "entryPrice",
+        "stopLoss", "takeProfit", "riskReward", "estimatedNetProfitPct",
+        "confidenceScore", "providerUsed", "summary", "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/trades/{tradeId}": {
+      "schema": { "$ref": "#/entities/TradeRecord" },
+      "description": "User-owned trading ledger records separated by ledgerMode"
+    },
+    "/users/{userId}/risk_profiles/{profileId}": {
+      "schema": { "$ref": "#/entities/RiskProfile" },
+      "description": "User-owned Risk Engine configuration and emergency stop state"
+    },
+    "/users/{userId}/bot_configs/{configId}": {
+      "schema": { "$ref": "#/entities/BotConfig" },
+      "description": "User-owned Scalping Bot and notification settings"
+    },
+    "/users/{userId}/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLogEntry" },
+      "description": "User-owned append-only audit log"
+    },
+    "/users/{userId}/ai_reports/{reportId}": {
+      "schema": { "$ref": "#/entities/AiDecisionSnapshot" },
+      "description": "User-owned AI decision reports"
+    }
+  }
+}
